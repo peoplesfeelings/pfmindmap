@@ -51,7 +51,6 @@ That will generate a JS (ES6) module format bundle in the `/dist` directory that
 
 ### Options
 - **item_width**: Numerical. The unit is pixels. Default: 200
-- **force_unique_ids**: Boolean. Set false for some performance improvement, if the implementing app can ensure no duplicate data items. Default: true
 
 ### Methods
 - **addDataItems(array)**: Endpoint where implementing app sends data. Takes an array of diagram item data objects. See **Item data format** section for info on data format.

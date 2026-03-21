@@ -10,8 +10,7 @@ import {Runtime, Inspector} from "@observablehq/runtime";
 
 const   TAG = 'pfmm - ',
         OPTIONS_DEFAULTS = {
-            'item_width': 200,
-            'force_unique_ids': true
+            'item_width': 200
         };
 
 export default class { 
@@ -30,9 +29,6 @@ export default class {
         }
         if ('item_width' in options && typeof(options.item_width) != 'number') {
             this.error("option.item_width should be a number");
-        }
-        if ('force_unique_ids' in options && typeof(options.force_unique_ids) != 'boolean') {
-            this.error("option.force_unique_ids should be a boolean");
         }
         this.combinedOptions = Object.assign({}, OPTIONS_DEFAULTS, options);
         this.store = new Store(this.combinedOptions);
@@ -126,12 +122,10 @@ class Store {
         this._opts = opts;
     }
     addItems(items) {
-        if (this._opts.force_unique_ids) {
-            for (let i = 0; i < items.length; i++) {
-                if (this._isInTree(items[i].id) || this._isInUnplaced(items[i].id)) {
-                    items.splice(i, 1);
-                    i--;
-                }
+        for (let i = 0; i < items.length; i++) {
+            if (this._isInTree(items[i].id) || this._isInUnplaced(items[i].id)) {
+                items.splice(i, 1);
+                i--;
             }
         }
 
