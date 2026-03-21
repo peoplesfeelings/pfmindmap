@@ -241,27 +241,21 @@ export default function define(runtime, observerFactory) {
     });
 
     main.variable().define("data", [], function(){
-        return []
+        return null
     });
 
     main.variable(observerFactory("autoUpdate")).define("autoUpdate", ["chart", "data"], function(chart, data){
         /*
             the "data" cell gets redefined from outside of the notebook, causing this cell to run, which updates
-            the chart visualization. 
+            the chart visualization. data is now a d3.hierarchy instance.
         */
-        function createLinkArray(dataNodes) {
-            let links = [];
-            for (var item of dataNodes) {
-                if (item.is_first) {
-                    continue;
-                }
-                links.push({source: item.id, target: item.reply_to_id});
-            }
-            return links;
-        }
+        if (!data) return;
 
-        let previousTotal = chart.update(data, createLinkArray(data));
-        let newTotal = data.length;
+        const nodes = data.descendants().map(n => n.data);
+        const links = data.links().map(l => ({source: l.source.data.id, target: l.target.data.id}));
+
+        let previousTotal = chart.update(nodes, links);
+        let newTotal = nodes.length;
 
         if (previousTotal == 0 && newTotal > 1 || previousTotal == 1 && newTotal > 1) {
             chart.untangle();

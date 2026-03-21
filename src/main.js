@@ -90,7 +90,7 @@ export default class {
     }
     updateSimulationData() {
         this.store.placeUnplaced();
-        this.main.redefine('data', [], this.store.getData());
+        this.main.redefine('data', [], this.store.getHierarchy());
     }
     async zoomTo(level) {
         let chart = await this.main.value("chart");
@@ -114,34 +114,40 @@ export default class {
 }
 
 /*
-    store data here before adding it to diagram.
-    _placed is items for which we know we have the parent (confirmed part of hierarchical data structure). 
+    Store data in a d3.hierarchy tree structure.
+    Items are inserted into a tree rooted at the first item (is_first),
+    then a d3.hierarchy is built from it.
 */
 class Store {
     constructor(opts) {
-        this._placed = [];
+        this._rootData = null;
         this._unplaced = [];
+        this._hierarchy = null;
         this._opts = opts;
     }
     addItems(items) {
         if (this._opts.force_unique_ids) {
             for (let i = 0; i < items.length; i++) {
-                if (this.isPlaced(items[i]) || this.isInUnplaced(items[i])) {
+                if (this._isInTree(items[i].id) || this._isInUnplaced(items[i].id)) {
                     items.splice(i, 1);
                     i--;
                 }
             }
-        } 
+        }
 
         Array.prototype.push.apply(this._unplaced, items);
     }
     placeUnplaced() {
-        // if we have added an element to _placed then we run this function again
         var needToGoAgain = false;
 
         for (let i = 0; i < this._unplaced.length; i++) {
-            if (this.parentIsPlaced(this._unplaced[i])) {
-                this._placed.push(this._unplaced[i]);
+            const item = this._unplaced[i];
+            if (item.is_first && !this._rootData) {
+                this._rootData = Object.assign({}, item, { children: [] });
+                this._unplaced.splice(i, 1);
+                i--;
+                needToGoAgain = true;
+            } else if (this._rootData && this._insertIntoTree(this._rootData, item)) {
                 this._unplaced.splice(i, 1);
                 i--;
                 needToGoAgain = true;
@@ -151,17 +157,41 @@ class Store {
         if (needToGoAgain) {
             this.placeUnplaced();
         }
+
+        if (this._rootData) {
+            this._hierarchy = d3.hierarchy(this._rootData);
+        }
     }
-    parentIsPlaced(item) {
-        return this._placed.find(obj => obj.id == item.reply_to_id) || item.is_first;
+    _insertIntoTree(node, item) {
+        if (node.id == item.reply_to_id) {
+            if (!node.children) node.children = [];
+            node.children.push(Object.assign({}, item, { children: [] }));
+            return true;
+        }
+        if (node.children) {
+            for (const child of node.children) {
+                if (this._insertIntoTree(child, item)) return true;
+            }
+        }
+        return false;
     }
-    isPlaced(item) {
-        return this._placed.find(obj => obj.id == item.id);
+    _isInTree(id) {
+        if (!this._rootData) return false;
+        return this._findInTree(this._rootData, id);
     }
-    isInUnplaced(item) {
-        return this._unplaced.find(obj => obj.id == item.id);
+    _findInTree(node, id) {
+        if (node.id == id) return true;
+        if (node.children) {
+            for (const child of node.children) {
+                if (this._findInTree(child, id)) return true;
+            }
+        }
+        return false;
     }
-    getData() {
-        return this._placed;
+    _isInUnplaced(id) {
+        return this._unplaced.some(item => item.id == id);
+    }
+    getHierarchy() {
+        return this._hierarchy;
     }
 }
