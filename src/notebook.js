@@ -251,7 +251,10 @@ export default function define(runtime, observerFactory) {
         */
         if (!data) return;
 
-        const nodes = data.descendants().map(n => n.data);
+        const nodes = data.descendants().map(n => {
+            n.data.depth = n.depth;
+            return n.data;
+        });
         const links = data.links().map(l => ({source: l.source.data.id, target: l.target.data.id}));
 
         let previousTotal = chart.update(nodes, links);
