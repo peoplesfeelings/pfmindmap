@@ -85,7 +85,7 @@ export default class {
         this.store.addItems(dataArray);
     }
     updateSimulationData() {
-        this.store.placeUnplaced();
+        this.store.buildHierarchy();
         this.main.redefine('data', [], this.store.getHierarchy());
     }
     async zoomTo(level) {
@@ -109,81 +109,30 @@ export default class {
     }
 }
 
-/*
-    Store data in a d3.hierarchy tree structure.
-    Items are inserted into a tree rooted at the first item (is_first),
-    then a d3.hierarchy is built from it.
-*/
 class Store {
-    constructor(opts) {
-        this._rootData = null;
-        this._unplaced = [];
+    constructor() {
+        this._items = [];
         this._hierarchy = null;
-        this._opts = opts;
     }
     addItems(items) {
-        for (let i = 0; i < items.length; i++) {
-            if (this._isInTree(items[i].id) || this._isInUnplaced(items[i].id)) {
-                items.splice(i, 1);
-                i--;
+        const existing = new Set(this._items.map(d => d.id));
+        for (const item of items) {
+            if (!existing.has(item.id)) {
+                this._items.push(item);
+                existing.add(item.id);
             }
         }
-
-        Array.prototype.push.apply(this._unplaced, items);
     }
-    placeUnplaced() {
-        var needToGoAgain = false;
-
-        for (let i = 0; i < this._unplaced.length; i++) {
-            const item = this._unplaced[i];
-            if (item.is_first && !this._rootData) {
-                this._rootData = Object.assign({}, item, { children: [] });
-                this._unplaced.splice(i, 1);
-                i--;
-                needToGoAgain = true;
-            } else if (this._rootData && this._insertIntoTree(this._rootData, item)) {
-                this._unplaced.splice(i, 1);
-                i--;
-                needToGoAgain = true;
-            }
+    buildHierarchy() {
+        if (this._items.length === 0) return null;
+        try {
+            this._hierarchy = d3.stratify()
+                .id(d => d.id)
+                .parentId(d => d.is_first ? null : d.reply_to_id)(this._items);
+        } catch (e) {
+            console.error(TAG + 'failed to build hierarchy:', e.message);
         }
-
-        if (needToGoAgain) {
-            this.placeUnplaced();
-        }
-
-        if (this._rootData) {
-            this._hierarchy = d3.hierarchy(this._rootData);
-        }
-    }
-    _insertIntoTree(node, item) {
-        if (node.id == item.reply_to_id) {
-            if (!node.children) node.children = [];
-            node.children.push(Object.assign({}, item, { children: [] }));
-            return true;
-        }
-        if (node.children) {
-            for (const child of node.children) {
-                if (this._insertIntoTree(child, item)) return true;
-            }
-        }
-        return false;
-    }
-    _isInTree(id) {
-        if (!this._rootData) return false;
-        return this._findInTree(this._rootData, id);
-    }
-    _findInTree(node, id) {
-        if (node.id == id) return true;
-        if (node.children) {
-            for (const child of node.children) {
-                if (this._findInTree(child, id)) return true;
-            }
-        }
-        return false;
-    }
-    _isInUnplaced(id) {
-        return this._unplaced.some(item => item.id == id);
+        return this._hierarchy;
     }
     getHierarchy() {
         return this._hierarchy;
