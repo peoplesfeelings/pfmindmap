@@ -15,6 +15,7 @@ const   TAG = 'pfmm - ',
 
 export default class { 
     constructor (containerEl, itemElCreator, options) {
+        console.log("hello from pfmm2");
         if (arguments.length != 3) {
             this.error('Constructor requires 3 parameters: a container element, a diagram item HTML element creator function, and an options object. See Readme for documentation. https://github.com/peoplesfeelings/pfmindmap');
         }
@@ -84,6 +85,9 @@ export default class {
     addDataItems(dataArray) {
         this.store.addItems(dataArray);
     }
+    addNestedData(root, childrenAccessor) {
+        this.store.setNestedRoot(root, childrenAccessor);
+    }
     updateSimulationData() {
         this.store.buildHierarchy();
         this.main.redefine('data', [], this.store.getHierarchy());
@@ -122,6 +126,9 @@ class Store {
                 existing.add(item.id);
             }
         }
+    }
+    setNestedRoot(root, childrenAccessor) {
+        this._hierarchy = d3.hierarchy(root, childrenAccessor);
     }
     buildHierarchy() {
         if (this._items.length === 0) return null;
